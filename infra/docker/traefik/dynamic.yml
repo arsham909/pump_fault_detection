@@ -1,0 +1,27 @@
+http:
+  middlewares:
+    ratelimit:
+      rateLimit:
+        average: 100
+        burst: 50
+        period: 1s
+
+    secheaders:
+      headers:
+        stsSeconds: 31536000
+        stsIncludeSubdomains: true
+        stsPreload: true
+        contentTypeNosniff: true
+        frameDeny: true
+        browserXssFilter: true
+        referrerPolicy: strict-origin-when-cross-origin
+        permissionsPolicy: "camera=(), microphone=(), geolocation=()"
+        customResponseHeaders:
+          X-Powered-By: ""
+          Server: ""
+
+    # Users live in a gitignored htpasswd file (plain output, NO $$ escaping):
+    #   htpasswd -nbB admin 'YOUR_PASSWORD' > infra/docker/traefik/users.htpasswd
+    auth:
+      basicAuth:
+        usersFile: /etc/traefik/users.htpasswd

@@ -1,0 +1,104 @@
+# Production overlay — adds Traefik, removes direct port bindings.
+#
+# Usage (Docker):
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+#
+# Usage (Podman):
+#   podman compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+#
+# Pre-requisites:
+#   docker network create proxy      (or: podman network create proxy)
+#   touch infra/docker/traefik/acme.json && chmod 600 infra/docker/traefik/acme.json
+#   htpasswd -nbB admin 'YOUR_PASSWORD' > infra/docker/traefik/users.htpasswd   (gitignored)
+#   cp infra/docker/traefik/traefik.yml.example infra/docker/traefik/traefik.yml  (gitignored; set ACME email)
+#
+# Traefik dashboard: https://traefik.arsham.codes
+# API:               https://pump-api.arsham.codes
+# Dashboard:         https://pump.arsham.codes
+
+# Anchor reused by every service so prod logs never fill the disk.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  traefik:
+    image: traefik:v3.6
+    container_name: traefik
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./infra/docker/traefik/traefik.yml:/etc/traefik/traefik.yml:ro
+      - ./infra/docker/traefik/dynamic.yml:/etc/traefik/dynamic/dynamic.yml:ro
+      - ./infra/docker/traefik/users.htpasswd:/etc/traefik/users.htpasswd:ro
+      - ./infra/docker/traefik/acme.json:/certs/acme.json
+    networks:
+      - proxy
+    logging: *default-logging
+    mem_limit: 128m
+    mem_reservation: 64m
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.traefik-dash.rule=Host(`traefik.arsham.codes`)
+      - traefik.http.routers.traefik-dash.entrypoints=websecure
+      - traefik.http.routers.traefik-dash.tls.certresolver=le
+      - traefik.http.routers.traefik-dash.service=api@internal
+      - traefik.http.routers.traefik-dash.middlewares=auth@file
+
+  api:
+    ports: !reset []
+    networks:
+      - proxy
+    logging: *default-logging
+    # Single-slot LRU registry: only one pump model in RAM at a time.
+    # MODEL_CACHE_SIZE=1 keeps footprint ~250-400 MB. Bump to 2/4 if RAM allows.
+    environment:
+      MODELS_DIR: /app/models
+      MODEL_CACHE_SIZE: "1"
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+      PYTHONUNBUFFERED: "1"
+    mem_limit: 768m
+    mem_reservation: 384m
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.pump-api.rule=Host(`pump-api.arsham.codes`)
+      - traefik.http.routers.pump-api.entrypoints=websecure
+      - traefik.http.routers.pump-api.tls.certresolver=le
+      - traefik.http.routers.pump-api.middlewares=ratelimit@file,secheaders@file
+      - traefik.http.services.pump-api.loadbalancer.server.port=8000
+
+  dashboard:
+    ports: !reset []
+    networks:
+      - proxy
+    logging: *default-logging
+    environment:
+      API_URL: http://api:8000
+      MPLBACKEND: Agg
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+      STREAMLIT_LOGGER_LEVEL: warning
+      PYTHONUNBUFFERED: "1"
+    mem_limit: 512m
+    mem_reservation: 256m
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.pump-dash.rule=Host(`pump.arsham.codes`)
+      - traefik.http.routers.pump-dash.entrypoints=websecure
+      - traefik.http.routers.pump-dash.tls.certresolver=le
+      - traefik.http.routers.pump-dash.middlewares=secheaders@file
+      - traefik.http.services.pump-dash.loadbalancer.server.port=8501
+
+networks:
+  proxy:
+    external: true

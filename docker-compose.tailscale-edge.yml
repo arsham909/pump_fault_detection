@@ -1,0 +1,21 @@
+# Phase B overlay — exposes pump-api + pump-dashboard on the Tailscale interface
+# only, so the main server's Traefik can reach them via the tailnet without
+# any public port. TAILSCALE_IP = this node's Tailscale IPv4 (`tailscale ip -4`),
+# set in the shell or in a gitignored .env file next to this compose file.
+#
+# Stack:
+#   TAILSCALE_IP=$(tailscale ip -4) \
+#   docker compose -f docker-compose.yml \
+#                  -f docker-compose.prod.yml \
+#                  -f docker-compose.tailscale-edge.yml up -d
+#
+# After main starts serving pump.arsham.codes / pump-api.arsham.codes, stop the
+# bundled `traefik` service (`docker stop traefik && docker rm traefik`) and
+# remove the prod overlay from future `up` invocations.
+services:
+  api:
+    ports: !override
+      - "${TAILSCALE_IP:?set TAILSCALE_IP}:8000:8000"
+  dashboard:
+    ports: !override
+      - "${TAILSCALE_IP:?set TAILSCALE_IP}:8501:8501"

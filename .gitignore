@@ -1,0 +1,92 @@
+# ── Python ───────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv/
+venv/
+
+# Tool caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+.ipynb_checkpoints/
+
+# ── ML artifacts (regenerate with `python train_all.py`) ─────────────────────
+models/
+.feature_cache/
+*.joblib
+
+# ── Data ─────────────────────────────────────────────────────────────────────
+# Sample audio files (mount real dataset via SAMPLE_DIR env var)
+samples/*
+!samples/.gitkeep
+*.wav
+
+# ── Build / deploy outputs ───────────────────────────────────────────────────
+# deploy.sh writes this; ~750 MB image tarball
+pump-images.tar.gz
+*.tar
+*.tar.gz
+
+# ── Secrets ──────────────────────────────────────────────────────────────────
+# Traefik ACME store: Let's Encrypt account key + TLS private keys
+acme.json
+.env
+.env.*
+*.pem
+*.key
+id_rsa*
+id_ed25519*
+
+# Terraform state (infra/terraform) can hold secrets in plaintext
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+crash.log
+
+# ── Stray Node files (no JS in this project) ─────────────────────────────────
+node_modules/
+package.json
+package-lock.json
+
+# ── Personal / non-project docs ──────────────────────────────────────────────
+*.docx
+/roles.md
+/INTERVIEW.md
+/TOMORROW.md
+/LOOM_DEMO_SCRIPT.md
+
+# ── Not needed to run locally / on server (add back when CI is set up) ──────
+# Leading "/" = repo root only (unanchored main.py would also hide api/main.py)
+/.github/
+/tests/
+/main.py
+/CLAUDE.md
+/ARCHITECTURE.md
+/CHANGELOG.md
+/LEARNING.md
+/blog.md
+/OPS_RUNBOOK.md
+/DEPLOYMENT_GUIDE.md
+
+# Traefik basic-auth users file (htpasswd hashes)
+*.htpasswd
+
+# Traefik static config holds ACME email; commit traefik.yml.example instead
+infra/docker/traefik/traefik.yml
+
+# ── Editor / OS ──────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+.DS_Store
+.claude/settings.local.json

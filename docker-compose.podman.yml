@@ -1,0 +1,16 @@
+# Podman rootless compatibility overlay.
+#
+# Usage:
+#   podman-compose -f docker-compose.yml -f docker-compose.podman.yml up --build
+#
+# Why: rootless podman maps host UID into a user namespace.
+# Without keep-id, host UID 1000 (arsham) → container UID 0 (root),
+# so container app:1000 can't read volume files owned by arsham.
+# keep-id maps host UID 1000 → container UID 1000 (app) — files readable.
+
+services:
+  api:
+    userns_mode: "keep-id"
+
+  dashboard:
+    userns_mode: "keep-id"

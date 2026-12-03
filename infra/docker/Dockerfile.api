@@ -1,0 +1,77 @@
+# syntax=docker/dockerfile:1.7
+# Build:  docker build -f infra/docker/Dockerfile.api -t pump-api .
+# Run:    docker run -p 8000:8000 -v "$(pwd)/models:/app/models" pump-api
+#
+# Models are mounted at runtime — train first via `python train_all.py`.
+# To bake models into the image instead, see the commented COPY line below.
+
+# ==================== Builder Stage ====================
+FROM python:3.13-slim AS builder
+
+COPY --from=ghcr.io/astral-sh/uv:0.5.18 /uv /uvx /bin/
+
+ENV UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    UV_PYTHON_DOWNLOADS=never
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        libsndfile1 \
+        libgomp1 \
+        build-essential \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+COPY pyproject.toml uv.lock ./
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --no-dev --no-install-project
+
+
+# ==================== Runtime Stage ====================
+FROM python:3.13-slim AS runtime
+
+LABEL org.opencontainers.image.title="pump-api" \
+      org.opencontainers.image.description="Pump acoustic anomaly detection — FastAPI inference service" \
+      org.opencontainers.image.licenses="MIT"
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        libsndfile1 \
+        libgomp1 \
+        tini \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd -m -u 1000 app
+
+WORKDIR /app
+
+COPY --from=builder --chown=app:app /app/.venv /app/.venv
+
+COPY --chown=app:app data_loader.py features.py inference.py ./
+COPY --chown=app:app api/ ./api/
+
+# Bake models into image (uncomment if you want a self-contained image):
+# COPY --chown=app:app models/ ./models/
+
+RUN mkdir -p /app/models && chown app:app /app/models
+
+ENV PATH="/app/.venv/bin:$PATH" \
+    MODELS_DIR=/app/models \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    UVICORN_WORKERS=1
+
+USER app
+
+EXPOSE 8000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+    CMD python -c "import urllib.request,sys; \
+        sys.exit(0) if urllib.request.urlopen('http://localhost:8000/health').status == 200 else sys.exit(1)"
+
+ENTRYPOINT ["/usr/bin/tini", "--"]
+# --proxy-headers + --forwarded-allow-ips: trust X-Forwarded-* from Traefik so request.client.host is correct.
+# Shell form so $UVICORN_WORKERS expands at runtime.
+CMD exec uvicorn api.main:app \
+        --host 0.0.0.0 --port 8000 \
+        --workers ${UVICORN_WORKERS} \
+        --proxy-headers --forwarded-allow-ips '*' \
+        --access-log --log-level info

@@ -1,0 +1,30 @@
+[project]
+name = "code"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "boto3>=1.42.96",
+    "fastapi>=0.136.1",
+    "imbalanced-learn>=0.13.0",
+    "joblib>=1.4.0",
+    "librosa>=0.11.0",
+    "matplotlib>=3.10.9",
+    "numpy>=2.4.4",
+    "pandas>=3.0.2",
+    "pydantic>=2.0.0",
+    "python-multipart>=0.0.27",
+    "requests>=2.32.0",
+    "scikit-learn>=1.8.0",
+    "soundfile>=0.12.0",
+    "streamlit>=1.56.0",
+    "uvicorn[standard]>=0.34.0",
+    "xgboost>=2.1.0",
+]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.28.1",
+    "pytest>=9.0.3",
+]

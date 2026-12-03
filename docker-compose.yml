@@ -1,0 +1,56 @@
+# Pump Anomaly Detector — local stack
+#
+# Run:
+#   docker compose up --build
+#   open http://localhost:8501  (Streamlit dashboard)
+#   curl http://localhost:8000/health
+#
+# Models must already be trained on the host: `python train_all.py`.
+# They are mounted read-only into the api container.
+#
+# To exercise the "Try a sample" tab, mount the dataset:
+#   SAMPLE_DIR=/host/path/0_dbpump/pump docker compose up --build
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.api
+    image: pump-api:latest
+    container_name: pump-api
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./models:/app/models:ro,Z
+    environment:
+      MODELS_DIR: /app/models
+      PYTHONUNBUFFERED: "1"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0) if urllib.request.urlopen('http://localhost:8000/health').status == 200 else sys.exit(1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+  dashboard:
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.dashboard
+    image: pump-dashboard:latest
+    container_name: pump-dashboard
+    ports:
+      - "8501:8501"
+    environment:
+      API_URL: http://api:8000
+      SAMPLE_DIR: /samples
+      METRICS_REPORT: /app/models/metrics_report.json
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - ${SAMPLE_DIR:-./samples}:/samples:ro,Z
+      # Read-only models mount: dashboard reads metrics_report.json for the "Model metrics" tab.
+      - ./models:/app/models:ro,Z
+    depends_on:
+      api:
+        condition: service_started
+    restart: unless-stopped

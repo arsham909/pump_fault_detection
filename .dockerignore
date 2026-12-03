@@ -1,0 +1,39 @@
+# Python
+.venv
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+.python-version
+*.egg-info
+
+# Test + cache artifacts
+.pytest_cache
+.feature_cache
+.ruff_cache
+.mypy_cache
+
+# Dev artifacts
+tests/
+notebooks/
+*.wav
+models/plots/
+
+# Source control + meta
+.git
+.gitignore
+.github
+
+# Docs (not needed in image)
+LEARNING.md
+CLAUDE.md
+README.md
+
+# Other phase docker files (only one per build)
+infra/k8s
+infra/terraform
+
+# Train-only modules (not needed for inference)
+train.py
+train_all.py
+evaluate.py
